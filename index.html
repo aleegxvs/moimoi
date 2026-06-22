@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moimoi — provas com IA</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.0/feather.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --paper:#FAF8F3;
+  --paper-dim:#F1EDE3;
+  --ink:#1C1B1A;
+  --ink-soft:#3A3835;
+  --chalk:#8A8578;
+  --chalk-line:#DEDACE;
+  --red:#C1432E;
+  --red-dim:#F3DDD6;
+  --green:#2D5F4C;
+  --green-dim:#DCE8E1;
+  --gold:#B8862E;
+  --gold-dim:#F1E5CC;
+
+  --bg:var(--paper);
+  --surface:#FFFFFF;
+  --surface-2:var(--paper-dim);
+  --text:var(--ink);
+  --text-soft:var(--ink-soft);
+  --text-mute:var(--chalk);
+  --line:var(--chalk-line);
+  --accent:var(--red);
+  --accent-dim:var(--red-dim);
+
+  --display: 'Fraunces', serif;
+  --body: 'Inter', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+
+  --radius: 4px;
+  --radius-lg: 8px;
+  --shadow-sm: 0 1px 2px rgba(28,27,26,0.06);
+  --shadow-md: 0 4px 16px rgba(28,27,26,0.08);
+}
+
+[data-theme="dark"]{
+  --bg:#161514;
+  --surface:#1F1E1C;
+  --surface-2:#262423;
+  --text:#E8E4DA;
+  --text-soft:#C9C4B6;
+  --text-mute:#8A8578;
+  --line:#39362F;
+  --accent-dim:#3A2620;
+  --green-dim:#1C2B24;
+  --gold-dim:#2E2615;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+
+html,body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--body);
+  font-size:15px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  transition:background .2s ease, color .2s ease;
+}
+
+h1,h2,h3,h4{font-family:var(--display);font-weight:600;letter-spacing:-0.01em;color:var(--text);}
+h1{font-size:32px;}
+h2{font-size:22px;}
+h3{font-size:17px;}
+
+a{color:inherit;text-decoration:none;}
+button{font-family:var(--body);cursor:pointer;}
+input,select,textarea{font-family:var(--body);}
+
+::selection{background:var(--accent-dim);color:var(--accent);}
+
+/* scrollbar */
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+
+/* ============ UTILITY ============ */
+.hidden{display:none !important;}
+.mono{font-family:var(--mono);}
+.muted{color:var(--text-mute);}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:10px 18px;border-radius:var(--radius);
+  border:1px solid var(--line);background:var(--surface);
+  color:var(--text);font-size:14px;font-weight:600;
+  transition:all .15s ease;
+}
+.btn:hover{border-color:var(--text-mute);transform:translateY(-1px);}
+.btn:active{transform:translateY(0);}
+.btn svg{width:16px;height:16px;}
+.btn-primary{background:var(--ink);border-color:var(--ink);color:var(--paper);}
+[data-theme="dark"] .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+.btn-primary:hover{opacity:.88;border-color:var(--ink);}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:#fff;}
+.btn-accent:hover{opacity:.9;}
+.btn-ghost{background:transparent;border-color:transparent;}
+.btn-ghost:hover{background:var(--surface-2);border-color:transparent;transform:none;}
+.btn-danger{color:var(--red);}
+.btn-block{width:100%;justify-content:center;}
+.btn-sm{padding:6px 12px;font-size:13px;}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+
+.card{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-lg);
+  padding:20px;
+}
+
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+.field label{font-size:13px;font-weight:600;color:var(--text-soft);}
+.field input,.field select,.field textarea{
+  padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--bg);color:var(--text);font-size:14px;
+  transition:border-color .15s ease;
+}
+.field input:focus,.field select:focus,.field textarea:focus{
+  outline:none;border-color:var(--accent);
+}
+.field textarea{resize:vertical;min-height:70px;}
+.field-row{display:flex;gap:12px;}
+.field-row .field{flex:1;}
+
+.badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;
+  background:var(--surface-2);color:var(--text-soft);
+}
+.badge-green{background:var(--green-dim);color:var(--green);}
+.badge-red{background:var(--accent-dim);color:var(--accent);}
+.badge-gold{background:var(--gold-dim);color:var(--gold);}
+
+.skel{
+  background:linear-gradient(90deg,var(--surface-2) 25%,var(--line) 50%,var(--surface-2) 75%);
+  background-size:200% 100%;animation:skel-pulse 1.4s ease infinite;border-radius:var(--radius);
+}
+@keyframes skel-pulse{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:0.001ms !important;transition-duration:0.001ms !important;}
+}
+
+/* ============ AUTH SCREEN ============ */
+#authScreen{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:var(--bg);padding:24px;
+}
+.auth-box{width:100%;max-width:380px;}
+.auth-mark{display:flex;align-items:center;gap:10px;margin-bottom:36px;justify-content:center;}
+.auth-mark .stamp{
+  width:40px;height:40px;border-radius:50%;border:2px solid var(--accent);
+  display:flex;align-items:center;justify-content:center;
+  transform:rotate(-8deg);color:var(--accent);font-family:var(--display);font-weight:700;font-size:18px;
+}
+.auth-mark span{font-family:var(--display);font-size:24px;font-weight:600;}
+.auth-tabs{display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:var(--radius);margin-bottom:24px;}
+.auth-tab{flex:1;text-align:center;padding:8px;border-radius:3px;font-size:13px;font-weight:600;color:var(--text-mute);}
+.auth-tab.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm);}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--text-mute);font-size:12px;}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--line);}
+.auth-error{
+  background:var(--accent-dim);color:var(--accent);padding:10px 12px;border-radius:var(--radius);
+  font-size:13px;margin-bottom:14px;display:none;
+}
+
+/* ============ APP SHELL ============ */
+#app{display:none;min-height:100vh;}
+#app.show{display:flex;}
+
+.sidebar{
+  width:216px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:20px 14px;position:sticky;top:0;height:100vh;
+}
+.sb-mark{display:flex;align-items:center;gap:9px;padding:0 8px 24px 8px;}
+.sb-mark .stamp{
+  width:28px;height:28px;border-radius:50%;border:1.5px solid var(--accent);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  transform:rotate(-8deg);color:var(--accent);font-family:var(--display);font-weight:700;font-size:13px;
+}
+.sb-mark span{font-family:var(--display);font-size:18px;font-weight:600;}
+
+.nav{display:flex;flex-direction:column;gap:2px;}
+.nav-item{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--radius);
+  font-size:14px;font-weight:500;color:var(--text-soft);
+}
+.nav-item svg{width:17px;height:17px;flex-shrink:0;}
+.nav-item:hover{background:var(--surface-2);color:var(--text);}
+.nav-item.active{background:var(--ink);color:var(--paper);}
+[data-theme="dark"] .nav-item.active{background:var(--accent);color:#fff;}
+
+.sidebar-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px solid var(--line);}
+.theme-toggle{
+  display:flex;align-items:center;justify-content:space-between;padding:8px 10px;
+  border-radius:var(--radius);font-size:13px;color:var(--text-soft);
+}
+.theme-toggle button{
+  width:38px;height:22px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);
+  position:relative;
+}
+.theme-toggle button::after{
+  content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:var(--text-mute);transition:transform .2s ease;
+}
+[data-theme="dark"] .theme-toggle button::after{transform:translateX(16px);background:var(--accent);}
+
+.user-chip{display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--radius);}
+.user-chip .av{
+  width:30px;height:30px;border-radius:50%;background:var(--surface-2);
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
+  font-family:var(--display);color:var(--text-soft);flex-shrink:0;
+}
+.user-chip .info{flex:1;min-width:0;}
+.user-chip .info .name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.user-chip .info .email{font-size:11px;color:var(--text-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.topbar{
+  height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  padding:0 28px;border-bottom:1px solid var(--line);
+}
+.topbar h1{font-size:20px;}
+.content{flex:1;padding:28px;max-width:1200px;width:100%;}
+
+.view{display:none;}
+.view.active{display:block;animation:fadein .25s ease;}
+@keyframes fadein{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+/* modal */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(28,27,26,0.5);display:none;
+  align-items:center;justify-content:center;z-index:100;padding:20px;
+}
+.modal-overlay.show{display:flex;}
+.modal{
+  background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--line);
+  width:100%;max-width:480px;max-height:88vh;overflow-y:auto;box-shadow:var(--shadow-md);
+}
+.modal-lg{max-width:680px;}
+.modal-head{
+  display:flex;align-items:center;justify-content:between;padding:18px 22px;
+  border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;
+}
+.modal-head h3{font-size:17px;}
+.modal-close{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--text-mute);}
+.modal-close:hover{background:var(--surface-2);}
+.modal-body{padding:22px;}
+.modal-foot{padding:16px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:10px;}
+
+@media (max-width: 860px){
+  .sidebar{position:fixed;left:0;top:0;z-index:90;transform:translateX(-100%);transition:transform .2s ease;box-shadow:var(--shadow-md);}
+  .sidebar.open{transform:translateX(0);}
+  .content{padding:18px;}
+  .topbar{padding:0 16px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ AUTH SCREEN ============ -->
+<div id="authScreen">
+  <div class="auth-box">
+    <div class="auth-mark">
+      <div class="stamp">M</div>
+      <span>moimoi</span>
+    </div>
+    <div class="card">
+      <div class="auth-tabs">
+        <div class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Entrar</div>
+        <div class="auth-tab" id="tabSignup" onclick="switchAuthTab('signup')">Criar conta</div>
+      </div>
+      <div class="auth-error" id="authError"></div>
+
+      <div id="loginForm">
+        <div class="field">
+          <label>E-mail</label>
+          <input type="email" id="loginEmail" placeholder="voce@escola.com">
+        </div>
+        <div class="field">
+          <label>Senha</label>
+          <input type="password" id="loginPassword" placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="doLogin()" id="loginBtn">Entrar</button>
+      </div>
+
+      <div id="signupForm" class="hidden">
+        <div class="field">
+          <label>Nome</label>
+          <input type="text" id="signupName" placeholder="Seu nome">
+        </div>
+        <div class="field">
+          <label>E-mail</label>
+          <input type="email" id="signupEmail" placeholder="voce@escola.com">
+        </div>
+        <div class="field">
+          <label>Senha</label>
+          <input type="password" id="signupPassword" placeholder="Mínimo 6 caracteres">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="doSignup()" id="signupBtn">Criar conta</button>
+      </div>
+
+      <div class="auth-divider">ou</div>
+      <button class="btn btn-block" onclick="doGoogleLogin()">
+        <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        Continuar com Google
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-mark"><div class="stamp">M</div><span>moimoi</span></div>
+    <nav class="nav">
+      <a class="nav-item active" data-view="dashboard" onclick="navTo('dashboard')">
+        <svg><use href="#i-grid"/></svg> Painel
+      </a>
+      <a class="nav-item" data-view="turmas" onclick="navTo('turmas')">
+        <svg><use href="#i-users"/></svg> Turmas
+      </a>
+      <a class="nav-item" data-view="provas" onclick="navTo('provas')">
+        <svg><use href="#i-file"/></svg> Provas
+      </a>
+      <a class="nav-item" data-view="criar" onclick="navTo('criar')">
+        <svg><use href="#i-plus"/></svg> Criar prova
+      </a>
+      <a class="nav-item" data-view="relatorios" onclick="navTo('relatorios')">
+        <svg><use href="#i-chart"/></svg> Relatórios
+      </a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="theme-toggle">
+        <span id="themeLabel">Modo claro</span>
+        <button onclick="toggleTheme()" aria-label="Alternar tema"></button>
+      </div>
+      <div class="user-chip">
+        <div class="av" id="userAv">--</div>
+        <div class="info">
+          <div class="name" id="userName">--</div>
+          <div class="email" id="userEmail">--</div>
+        </div>
+        <a class="btn btn-ghost btn-sm" onclick="doLogout()" title="Sair" style="padding:6px;">
+          <svg style="width:15px;height:15px;"><use href="#i-logout"/></svg>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="btn btn-ghost btn-sm" id="mobileMenuBtn" onclick="toggleSidebar()" style="display:none;">
+          <svg style="width:18px;height:18px;"><use href="#i-menu"/></svg>
+        </button>
+        <h1 id="viewTitle">Painel</h1>
+      </div>
+      <div id="topbarActions"></div>
+    </div>
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <section class="view active" id="view-dashboard"></section>
+
+      <!-- TURMAS -->
+      <section class="view" id="view-turmas"></section>
+
+      <!-- PROVAS -->
+      <section class="view" id="view-provas"></section>
+
+      <!-- CRIAR PROVA -->
+      <section class="view" id="view-criar"></section>
+
+      <!-- RELATORIOS -->
+      <section class="view" id="view-relatorios"></section>
+
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL ROOT ============ -->
+<div class="modal-overlay" id="modalRoot"></div>
+
+<!-- SVG ICON SPRITE (feather subset, inlined to avoid extra requests for repeated icons) -->
+<svg style="display:none;">
+  <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-award" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></symbol>
+</svg>
+
+<script>
+/* ============ FIREBASE INIT ============ */
+const firebaseConfig = {
+  apiKey: "AIzaSyAUmC85iVpctiGFYG2t27FpAQBunmiQ5vo",
+  authDomain: "moimoi-ai.firebaseapp.com",
+  projectId: "moimoi-ai",
+  storageBucket: "moimoi-ai.firebasestorage.app",
+  messagingSenderId: "197667939723",
+  appId: "1:197667939723:web:f4dfab717cfe59335ebb8e"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const GROQ_API_KEY = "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";
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+
+let currentUser = null;
+let unsubTurmas = null, unsubProvas = null;
+let STATE = { turmas: [], provas: [] };
+
+/* ============ THEME ============ */
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeLabel').textContent = t === 'dark' ? 'Modo escuro' : 'Modo claro';
+  localStorage.setItem('moimoi-theme', t);
+}
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  applyTheme(cur);
+}
+applyTheme(localStorage.getItem('moimoi-theme') || 'light');
+
+/* ============ AUTH UI ============ */
+function switchAuthTab(tab){
+  document.getElementById('tabLogin').classList.toggle('active', tab==='login');
+  document.getElementById('tabSignup').classList.toggle('active', tab==='signup');
+  document.getElementById('loginForm').classList.toggle('hidden', tab!=='login');
+  document.getElementById('signupForm').classList.toggle('hidden', tab!=='signup');
+  hideAuthError();
+}
+function showAuthError(msg){
+  const el = document.getElementById('authError');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+function hideAuthError(){
+  document.getElementById('authError').style.display = 'none';
+}
+function translateAuthError(code){
+  const map = {
+    'auth/invalid-email':'E-mail inválido.',
+    'auth/user-not-found':'Usuário não encontrado.',
+    'auth/wrong-password':'Senha incorreta.',
+    'auth/invalid-credential':'E-mail ou senha incorretos.',
+    'auth/email-already-in-use':'Este e-mail já está cadastrado.',
+    'auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.',
+    'auth/popup-closed-by-user':'Login cancelado.',
+    'auth/network-request-failed':'Falha de conexão. Tente novamente.'
+  };
+  return map[code] || 'Algo deu errado. Tente novamente.';
+}
+
+async function doLogin(){
+  hideAuthError();
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  if(!email || !password) return showAuthError('Preencha e-mail e senha.');
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true; btn.textContent = 'Entrando...';
+  try{
+    await auth.signInWithEmailAndPassword(email, password);
+  }catch(e){
+    showAuthError(translateAuthError(e.code));
+  }finally{
+    btn.disabled = false; btn.textContent = 'Entrar';
+  }
+}
+
+async function doSignup(){
+  hideAuthError();
+  const name = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const password = document.getElementById('signupPassword').value;
+  if(!name || !email || !password) return showAuthError('Preencha todos os campos.');
+  const btn = document.getElementById('signupBtn');
+  btn.disabled = true; btn.textContent = 'Criando...';
+  try{
+    const cred = await auth.createUserWithEmailAndPassword(email, password);
+    await cred.user.updateProfile({ displayName: name });
+    await db.collection('users').doc(cred.user.uid).set({
+      name, email, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }catch(e){
+    showAuthError(translateAuthError(e.code));
+  }finally{
+    btn.disabled = false; btn.textContent = 'Criar conta';
+  }
+}
+
+async function doGoogleLogin(){
+  hideAuthError();
+  try{
+    const provider = new firebase.auth.GoogleAuthProvider();
+    const cred = await auth.signInWithPopup(provider);
+    const userDoc = await db.collection('users').doc(cred.user.uid).get();
+    if(!userDoc.exists){
+      await db.collection('users').doc(cred.user.uid).set({
+        name: cred.user.displayName || 'Professor(a)',
+        email: cred.user.email,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+  }catch(e){
+    if(e.code !== 'auth/popup-closed-by-user') showAuthError(translateAuthError(e.code));
+  }
+}
+
+function doLogout(){
+  if(unsubTurmas) unsubTurmas();
+  if(unsubProvas) unsubProvas();
+  auth.signOut();
+}
+
+/* ============ AUTH STATE ============ */
+auth.onAuthStateChanged(user => {
+  if(user){
+    currentUser = user;
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('app').classList.add('show');
+    const name = user.displayName || user.email.split('@')[0];
+    document.getElementById('userName').textContent = name;
+    document.getElementById('userEmail').textContent = user.email;
+    document.getElementById('userAv').textContent = name.slice(0,2).toUpperCase();
+    initData();
+    renderView('dashboard');
+  }else{
+    currentUser = null;
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('app').classList.remove('show');
+  }
+});
+
+/* ============ NAV ============ */
+const VIEW_TITLES = {
+  dashboard:'Painel', turmas:'Turmas', provas:'Provas', criar:'Criar prova', relatorios:'Relatórios'
+};
+function navTo(view){
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view===view));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+  document.getElementById('viewTitle').textContent = VIEW_TITLES[view];
+  document.getElementById('sidebar').classList.remove('open');
+  renderView(view);
+}
+function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('open'); }
+function checkMobile(){
+  document.getElementById('mobileMenuBtn').style.display = window.innerWidth <= 860 ? 'flex' : 'none';
+}
+window.addEventListener('resize', checkMobile);
+checkMobile();
+
+function renderView(view){
+  if(view==='dashboard') renderDashboard();
+  if(view==='turmas') renderTurmas();
+  if(view==='provas') renderProvas();
+  if(view==='criar') renderCriar();
+  if(view==='relatorios') renderRelatorios();
+  feather.replace();
+}
+
+/* ============ MODAL HELPERS ============ */
+function openModal(html, size){
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="modal ${size==='lg'?'modal-lg':''}">${html}</div>`;
+  root.classList.add('show');
+  feather.replace();
+}
+function closeModal(){
+  document.getElementById('modalRoot').classList.remove('show');
+  document.getElementById('modalRoot').innerHTML = '';
+}
+document.getElementById('modalRoot').addEventListener('click', e => {
+  if(e.target.id === 'modalRoot') closeModal();
+});
+
+/* ============ DATA INIT (Firestore listeners) ============ */
+function initData(){
+  if(unsubTurmas) unsubTurmas();
+  if(unsubProvas) unsubProvas();
+
+  unsubTurmas = db.collection('users').doc(currentUser.uid).collection('turmas')
+    .orderBy('createdAt','desc')
+    .onSnapshot(snap => {
+      STATE.turmas = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      const activeView = document.querySelector('.view.active').id.replace('view-','');
+      renderView(activeView);
+    }, err => console.error('turmas listener', err));
+
+  unsubProvas = db.collection('users').doc(currentUser.uid).collection('provas')
+    .orderBy('createdAt','desc')
+    .onSnapshot(snap => {
+      STATE.provas = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      const activeView = document.querySelector('.view.active').id.replace('view-','');
+      renderView(activeView);
+    }, err => console.error('provas listener', err));
+}
+
+function esc(str){
+  if(str===undefined || str===null) return '';
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function uid(){ return Math.random().toString(36).slice(2,10); }
+
+/* ============ TURMAS ============ */
+function renderTurmas(){
+  const el = document.getElementById('view-turmas');
+  document.getElementById('topbarActions').innerHTML = document.querySelector('.view.active').id==='view-turmas'
+    ? `<button class="btn btn-accent" onclick="openTurmaModal()"><svg><use href="#i-plus"/></svg>Nova turma</button>` : document.getElementById('topbarActions').innerHTML;
+
+  if(STATE.turmas.length === 0){
+    el.innerHTML = `
+      <div class="card" style="text-align:center;padding:60px 20px;">
+        <h3 style="margin-bottom:8px;">Nenhuma turma ainda</h3>
+        <p class="muted" style="margin-bottom:20px;">Crie sua primeira turma para começar a organizar alunos e provas.</p>
+        <button class="btn btn-accent" onclick="openTurmaModal()" style="margin:0 auto;"><svg><use href="#i-plus"/></svg>Nova turma</button>
+      </div>`;
+    feather.replace();
+    return;
+  }
+
+  el.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;">
+      ${STATE.turmas.map(t => {
+        const alunos = t.alunos || [];
+        const notas = alunos.map(a=>a.media).filter(n=>typeof n === 'number');
+        const media = notas.length ? (notas.reduce((a,b)=>a+b,0)/notas.length).toFixed(1) : '—';
+        return `
+        <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+              <h3>${esc(t.nome)}</h3>
+              <p class="muted" style="font-size:13px;">${esc(t.disciplina||'')} ${t.nivel ? '· '+esc(t.nivel) : ''}</p>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn btn-ghost btn-sm" onclick="openTurmaModal('${t.id}')" title="Editar"><svg style="width:14px;height:14px;"><use href="#i-edit"/></svg></button>
+              <button class="btn btn-ghost btn-sm" onclick="deleteTurma('${t.id}')" title="Excluir"><svg style="width:14px;height:14px;color:var(--red);"><use href="#i-trash"/></svg></button>
+            </div>
+          </div>
+          <div style="display:flex;gap:18px;">
+            <div><div style="font-family:var(--display);font-size:22px;font-weight:600;">${alunos.length}</div><div class="muted" style="font-size:12px;">alunos</div></div>
+            <div><div style="font-family:var(--display);font-size:22px;font-weight:600;">${media}</div><div class="muted" style="font-size:12px;">média</div></div>
+          </div>
+          <button class="btn btn-block" onclick="openAlunosModal('${t.id}')"><svg><use href="#i-users"/></svg>Ver alunos</button>
+        </div>`;
+      }).join('')}
+    </div>`;
+  document.getElementById('topbarActions').innerHTML = `<button class="btn btn-accent" onclick="openTurmaModal()"><svg><use href="#i-plus"/></svg>Nova turma</button>`;
+  feather.replace();
+}
+
+function openTurmaModal(turmaId){
+  const t = turmaId ? STATE.turmas.find(x=>x.id===turmaId) : null;
+  openModal(`
+    <div class="modal-head"><h3>${t?'Editar turma':'Nova turma'}</h3><div class="modal-close" onclick="closeModal()">✕</div></div>
+    <div class="modal-body">
+      <div class="field"><label>Nome da turma</label><input id="turmaNome" placeholder="Ex: 9º Ano B" value="${t?esc(t.nome):''}"></div>
+      <div class="field-row">
+        <div class="field"><label>Disciplina</label><input id="turmaDisciplina" placeholder="Ex: Matemática" value="${t?esc(t.disciplina||''):''}"></div>
+        <div class="field"><label>Nível</label>
+          <select id="turmaNivel">
+            <option value="Fundamental" ${t?.nivel==='Fundamental'?'selected':''}>Fundamental</option>
+            <option value="Médio" ${t?.nivel==='Médio'?'selected':''}>Médio</option>
+            <option value="Superior" ${t?.nivel==='Superior'?'selected':''}>Superior</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveTurma('${t?t.id:''}')">Salvar</button>
+    </div>
+  `);
+}
+
+async function saveTurma(turmaId){
+  const nome = document.getElementById('turmaNome').value.trim();
+  const disciplina = document.getElementById('turmaDisciplina').value.trim();
+  const nivel = document.getElementById('turmaNivel').value;
+  if(!nome) return alert('Informe o nome da turma.');
+  const ref = db.collection('users').doc(currentUser.uid).collection('turmas');
+  try{
+    if(turmaId){
+      await ref.doc(turmaId).update({ nome, disciplina, nivel });
+    }else{
+      await ref.add({ nome, disciplina, nivel, alunos: [], createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+    }
+    closeModal();
+  }catch(e){ alert('Erro ao salvar turma: '+e.message); }
+}
+
+async function deleteTurma(turmaId){
+  if(!confirm('Excluir esta turma e todos os dados de alunos? Esta ação não pode ser desfeita.')) return;
+  try{
+    await db.collection('users').doc(currentUser.uid).collection('turmas').doc(turmaId).delete();
+  }catch(e){ alert('Erro ao excluir: '+e.message); }
+}
+
+function openAlunosModal(turmaId){
+  const t = STATE.turmas.find(x=>x.id===turmaId);
+  if(!t) return;
+  renderAlunosModalBody(turmaId);
+}
+
+function renderAlunosModalBody(turmaId){
+  const t = STATE.turmas.find(x=>x.id===turmaId);
+  const alunos = (t.alunos||[]).slice().sort((a,b)=>(a.chamada||0)-(b.chamada||0));
+  openModal(`
+    <div class="modal-head"><h3>Alunos — ${esc(t.nome)}</h3><div class="modal-close" onclick="closeModal()">✕</div></div>
+    <div class="modal-body">
+      <div class="card" style="background:var(--surface-2);margin-bottom:16px;">
+        <div class="field-row" style="margin-bottom:0;align-items:flex-end;">
+          <div class="field" style="margin-bottom:0;"><label>Nome</label><input id="alunoNome" placeholder="Nome completo"></div>
+          <div class="field" style="margin-bottom:0;flex:0 0 90px;"><label>Matrícula</label><input id="alunoMatricula" placeholder="0000"></div>
+          <div class="field" style="margin-bottom:0;flex:0 0 70px;"><label>Nº</label><input id="alunoChamada" type="number" placeholder="1"></div>
+        </div>
+        <button class="btn btn-accent btn-block" style="margin-top:10px;" onclick="addAluno('${turmaId}')"><svg><use href="#i-plus"/></svg>Adicionar aluno</button>
+      </div>
+      ${alunos.length===0 ? `<p class="muted" style="text-align:center;padding:20px;">Nenhum aluno cadastrado.</p>` : `
+      <table style="width:100%;border-collapse:collapse;font-size:14px;">
+        <thead><tr style="text-align:left;color:var(--text-mute);font-size:12px;">
+          <th style="padding:6px 8px;">Nº</th><th style="padding:6px 8px;">Nome</th><th style="padding:6px 8px;">Matrícula</th><th style="padding:6px 8px;">Média</th><th></th>
+        </tr></thead>
+        <tbody>
+          ${alunos.map(a => `
+            <tr style="border-top:1px solid var(--line);">
+              <td style="padding:8px;" class="mono">${a.chamada||'—'}</td>
+              <td style="padding:8px;">${esc(a.nome)}</td>
+              <td style="padding:8px;" class="mono">${esc(a.matricula||'—')}</td>
+              <td style="padding:8px;">${typeof a.media==='number' ? a.media.toFixed(1) : '—'}</td>
+              <td style="padding:8px;text-align:right;"><button class="btn btn-ghost btn-sm" onclick="removeAluno('${turmaId}','${a.id}')"><svg style="width:14px;height:14px;color:var(--red);"><use href="#i-trash"/></svg></button></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`}
+    </div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Fechar</button></div>
+  `, 'lg');
+}
+
+async function addAluno(turmaId){
+  const nome = document.getElementById('alunoNome').value.trim();
+  const matricula = document.getElementById('alunoMatricula').value.trim();
+  const chamada = parseInt(document.getElementById('alunoChamada').value) || null;
+  if(!nome) return alert('Informe o nome do aluno.');
+  const t = STATE.turmas.find(x=>x.id===turmaId);
+  const novoAluno = { id: uid(), nome, matricula, chamada, media: null };
+  const alunos = [...(t.alunos||[]), novoAluno];
+  try{
+    await db.collection('users').doc(currentUser.uid).collection('turmas').doc(turmaId).update({ alunos });
+    setTimeout(()=>renderAlunosModalBody(turmaId), 50);
+  }catch(e){ alert('Erro: '+e.message); }
+}
+
+async function removeAluno(turmaId, alunoId){
+  if(!confirm('Remover este aluno?')) return;
+  const t = STATE.turmas.find(x=>x.id===turmaId);
+  const alunos = (t.alunos||[]).filter(a=>a.id!==alunoId);
+  try{
+    await db.collection('users').doc(currentUser.uid).collection('turmas').doc(turmaId).update({ alunos });
+    setTimeout(()=>renderAlunosModalBody(turmaId), 50);
+  }catch(e){ alert('Erro: '+e.message); }
+}
+
+/* ============ CRIAR PROVA ============ */
+let CRIAR_STATE = { etapa:1, questoes:null, gerando:false };
+
+function renderCriar(){
+  document.getElementById('topbarActions').innerHTML = '';
+  const el = document.getElementById('view-criar');
+  CRIAR_STATE = { etapa:1, questoes:null, gerando:false };
+  el.innerHTML = criarStep1Html();
+  feather.replace();
+}
+
+function criarStep1Html(){
+  const turmaOptions = STATE.turmas.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('');
+  return `
+  <div class="card" style="max-width:680px;">
+    <h2 style="margin-bottom:4px;">Configurar prova</h2>
+    <p class="muted" style="margin-bottom:24px;">A IA gera as questões com base nessas escolhas.</p>
+
+    <div class="field-row">
+      <div class="field"><label>Disciplina</label><input id="cDisciplina" placeholder="Ex: Biologia"></div>
+      <div class="field"><label>Nível escolar</label>
+        <select id="cNivel">
+          <option>Fundamental</option><option>Médio</option><option>Superior</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field"><label>Quantidade de questões</label><input id="cQtd" type="number" value="10" min="1" max="30"></div>
+      <div class="field"><label>Dificuldade</label>
+        <select id="cDificuldade"><option>Fácil</option><option selected>Média</option><option>Difícil</option></select>
+      </div>
+    </div>
+
+    <div class="field"><label>Tipo de questão</label>
+      <select id="cTipo">
+        <option value="multipla">Múltipla escolha</option>
+        <option value="dissertativa">Dissertativa</option>
+        <option value="mista">Mista</option>
+      </select>
+    </div>
+
+    <div class="field"><label>Assuntos da prova</label>
+      <textarea id="cAssuntos" placeholder="Ex: fotossíntese, respiração celular, mitose"></textarea>
+    </div>
+
+    <div class="field"><label>Turma (opcional, para vincular o QR Code)</label>
+      <select id="cTurma"><option value="">Nenhuma</option>${turmaOptions}</select>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:20px 0;">
+    <h3 style="margin-bottom:14px;">Cabeçalho da prova</h3>
+
+    <div class="field-row">
+      <div class="field"><label>Nome da escola</label><input id="cEscola" placeholder="Ex: Colégio Saber"></div>
+      <div class="field"><label>Nome do professor</label><input id="cProfessor" placeholder="Seu nome" value="${currentUser?currentUser.displayName||'':''}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Turma (texto no cabeçalho)</label><input id="cTurmaTexto" placeholder="Ex: 9º Ano B"></div>
+      <div class="field"><label>Data</label><input id="cData" type="date"></div>
+    </div>
+    <div class="field"><label>Instruções</label><textarea id="cInstrucoes" placeholder="Ex: Leia com atenção. Não é permitido uso de calculadora.">Leia atentamente cada questão antes de responder.</textarea></div>
+
+    <button class="btn btn-accent btn-block" onclick="gerarQuestoes()" id="gerarBtn" style="margin-top:8px;">
+      <svg><use href="#i-sparkles"/></svg> Gerar questões com IA
+    </button>
+  </div>`;
+}
+
+function buildGroqPrompt(){
+  const disciplina = document.getElementById('cDisciplina').value.trim() || 'Geral';
+  const nivel = document.getElementById('cNivel').value;
+  const qtd = parseInt(document.getElementById('cQtd').value) || 10;
+  const dificuldade = document.getElementById('cDificuldade').value;
+  const tipo = document.getElementById('cTipo').value;
+  const assuntos = document.getElementById('cAssuntos').value.trim() || disciplina;
+
+  const tipoInstr = tipo==='multipla' ? 'Todas as questões devem ser de múltipla escolha com 4 alternativas (A, B, C, D), apenas uma correta.'
+    : tipo==='dissertativa' ? 'Todas as questões devem ser dissertativas, sem alternativas.'
+    : 'Misture questões de múltipla escolha (4 alternativas A-D) com questões dissertativas.';
+
+  return `Você é um especialista em elaboração de provas escolares. Gere uma prova de ${disciplina} para o nível ${nivel}, dificuldade ${dificuldade}, sobre os seguintes assuntos: ${assuntos}.
+
+${tipoInstr}
+
+Gere exatamente ${qtd} questões.
+
+Responda APENAS com um JSON válido, sem markdown, sem texto antes ou depois, no formato exato:
+{
+  "questoes": [
+    {
+      "numero": 1,
+      "tipo": "multipla",
+      "enunciado": "texto da questão",
+      "alternativas": {"A": "texto", "B": "texto", "C": "texto", "D": "texto"},
+      "resposta": "A"
+    }
+  ]
+}
+
+Para questões dissertativas, omita "alternativas" e use "resposta" com a resposta esperada resumida. Os enunciados devem ser claros, objetivos e adequados ao nível escolar informado.`;
+}
+
+async function gerarQuestoes(){
+  const btn = document.getElementById('gerarBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<svg><use href="#i-sparkles"/></svg> Gerando questões...';
+
+  const el = document.getElementById('view-criar');
+  el.innerHTML += `
+    <div class="card" style="max-width:680px;margin-top:16px;" id="loadingCard">
+      <div class="skel" style="height:18px;width:60%;margin-bottom:12px;"></div>
+      <div class="skel" style="height:14px;width:90%;margin-bottom:8px;"></div>
+      <div class="skel" style="height:14px;width:80%;margin-bottom:8px;"></div>
+      <div class="skel" style="height:14px;width:85%;"></div>
+    </div>`;
+
+  try{
+    const prompt = buildGroqPrompt();
+    const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+GROQ_API_KEY },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [{ role:'user', content: prompt }],
+        temperature: 0.7,
+        max_tokens: 4000,
+        response_format: { type:'json_object' }
+      })
+    });
+    if(!resp.ok){
+      const errBody = await resp.text();
+      throw new Error('Groq API: '+resp.status+' '+errBody.slice(0,200));
+    }
+    const data = await resp.json();
+    let raw = data.choices[0].message.content.trim();
+    raw = raw.replace(/^```json\s*/,'').replace(/```$/,'').trim();
+    const parsed = JSON.parse(raw);
+    if(!parsed.questoes || !parsed.questoes.length) throw new Error('Resposta da IA sem questões.');
+
+    CRIAR_STATE.questoes = parsed.questoes;
+    CRIAR_STATE.meta = {
+      disciplina: document.getElementById('cDisciplina').value.trim(),
+      nivel: document.getElementById('cNivel').value,
+      dificuldade: document.getElementById('cDificuldade').value,
+      assuntos: document.getElementById('cAssuntos').value.trim(),
+      turmaId: document.getElementById('cTurma').value,
+      escola: document.getElementById('cEscola').value.trim(),
+      professor: document.getElementById('cProfessor').value.trim(),
+      turmaTexto: document.getElementById('cTurmaTexto').value.trim(),
+      data: document.getElementById('cData').value,
+      instrucoes: document.getElementById('cInstrucoes').value.trim()
+    };
+    renderPreviewProva();
+  }catch(e){
+    document.getElementById('loadingCard').outerHTML = `<div class="auth-error" style="display:block;max-width:680px;">Erro ao gerar questões: ${esc(e.message)}</div>`;
+    btn.disabled = false;
+    btn.innerHTML = '<svg><use href="#i-sparkles"/></svg> Gerar questões com IA';
+    feather.replace();
+  }
+}
+
+function renderPreviewProva(){
+  const el = document.getElementById('view-criar');
+  const m = CRIAR_STATE.meta;
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;max-width:820px;">
+      <div>
+        <h2>Prévia da prova</h2>
+        <p class="muted">${esc(m.disciplina)} · ${esc(m.nivel)} · ${CRIAR_STATE.questoes.length} questões</p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" onclick="renderCriar()">Recomeçar</button>
+        <button class="btn btn-primary" onclick="exportarPDF()"><svg><use href="#i-download"/></svg>Exportar PDF</button>
+        <button class="btn btn-accent" onclick="salvarProva()"><svg><use href="#i-file"/></svg>Salvar prova</button>
+      </div>
+    </div>
+    <div class="card" style="max-width:820px;font-family:var(--body);">
+      <div style="border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <div>
+            <h3 style="font-size:16px;">${esc(m.escola)||'Nome da escola'}</h3>
+            <p class="muted" style="font-size:13px;">Prof(a). ${esc(m.professor)||'—'} · Turma ${esc(m.turmaTexto)||'—'}</p>
+          </div>
+          <div class="mono muted" style="font-size:12px;text-align:right;">${m.data?new Date(m.data+'T00:00').toLocaleDateString('pt-BR'):''}</div>
+        </div>
+        <p style="font-size:13px;margin-top:10px;color:var(--text-soft);">${esc(m.instrucoes)}</p>
+      </div>
+      ${CRIAR_STATE.questoes.map(q => `
+        <div style="margin-bottom:18px;">
+          <p style="font-weight:600;margin-bottom:8px;">${q.numero}. ${esc(q.enunciado)}</p>
+          ${q.alternativas ? `
+          <div style="display:flex;flex-direction:column;gap:5px;padding-left:14px;">
+            ${Object.entries(q.alternativas).map(([k,v]) => `<p style="font-size:14px;">${k}) ${esc(v)}</p>`).join('')}
+          </div>` : `<div style="border-bottom:1px dashed var(--line);height:50px;"></div>`}
+        </div>
+      `).join('')}
+    </div>`;
+  feather.replace();
+}
+
+function gerarGabaritoTexto(){
+  return CRIAR_STATE.questoes.map(q => `${q.numero}: ${q.resposta}`).join('  |  ');
+}
+
+async function exportarPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'mm', format:'a4' });
+  const m = CRIAR_STATE.meta;
+  const pageW = 210, marginX = 16;
+  let y = 16;
+
+  const qrId = `${(m.turmaId||'NA')}-${Date.now().toString(36)}`;
+
+  // QR code rendering via temporary offscreen div
+  const qrDiv = document.createElement('div');
+  qrDiv.style.position='fixed'; qrDiv.style.left='-9999px';
+  document.body.appendChild(qrDiv);
+  new QRCode(qrDiv, { text: JSON.stringify({ provaId: qrId, turmaId: m.turmaId||null }), width:200, height:200 });
+  await new Promise(r=>setTimeout(r, 150));
+  const qrImg = qrDiv.querySelector('img') || qrDiv.querySelector('canvas');
+  const qrDataUrl = qrImg.tagName==='CANVAS' ? qrImg.toDataURL('image/png') : qrImg.src;
+  document.body.removeChild(qrDiv);
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(13);
+  doc.text(m.escola || 'Prova', marginX, y); y+=6;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+  doc.text(`Prof(a). ${m.professor||'—'}    Turma: ${m.turmaTexto||'—'}    Data: ${m.data?new Date(m.data+'T00:00').toLocaleDateString('pt-BR'):'____/____/____'}`, marginX, y); y+=5;
+  doc.text('Nome: _________________________________________   Nº: _______', marginX, y); y+=6;
+  if(m.instrucoes){
+    const instrLines = doc.splitTextToSize(m.instrucoes, pageW - marginX*2 - 26);
+    doc.setFont('helvetica','italic'); doc.setFontSize(8.5);
+    doc.text(instrLines, marginX, y);
+  }
+  doc.addImage(qrDataUrl, 'PNG', pageW-marginX-22, 10, 22, 22);
+  y += 8;
+  doc.setDrawColor(180,180,180); doc.line(marginX, y, pageW-marginX, y); y+=7;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  CRIAR_STATE.questoes.forEach(q => {
+    const enunciado = `${q.numero}. ${q.enunciado}`;
+    const lines = doc.splitTextToSize(enunciado, pageW - marginX*2);
+    const blockH = lines.length*5 + (q.alternativas ? Object.keys(q.alternativas).length*5.2 : 16) + 4;
+    if(y + blockH > 285){ doc.addPage(); y = 16; }
+    doc.setFont('helvetica','bold');
+    doc.text(lines, marginX, y);
+    y += lines.length*5 + 1;
+    doc.setFont('helvetica','normal');
+    if(q.alternativas){
+      Object.entries(q.alternativas).forEach(([k,v]) => {
+        const altLines = doc.splitTextToSize(`${k}) ${v}`, pageW - marginX*2 - 6);
+        doc.text(altLines, marginX+5, y);
+        y += altLines.length*5;
+      });
+    }else{
+      doc.setDrawColor(210,210,210);
+      doc.line(marginX, y+10, pageW-marginX, y+10);
+      doc.line(marginX, y+18, pageW-marginX, y+18);
+      y += 22;
+    }
+    y += 4;
+  });
+
+  doc.save(`prova-${(m.disciplina||'moimoi').toLowerCase().replace(/\s+/g,'-')}.pdf`);
+  CRIAR_STATE.qrId = qrId;
+}
+
+async function salvarProva(){
+  if(!CRIAR_STATE.questoes) return;
+  const m = CRIAR_STATE.meta;
+  try{
+    await db.collection('users').doc(currentUser.uid).collection('provas').add({
+      disciplina: m.disciplina, nivel: m.nivel, dificuldade: m.dificuldade,
+      assuntos: m.assuntos, turmaId: m.turmaId||null, turmaTexto: m.turmaTexto,
+      escola: m.escola, professor: m.professor, data: m.data, instrucoes: m.instrucoes,
+      questoes: CRIAR_STATE.questoes,
+      qrId: CRIAR_STATE.qrId || null,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    navTo('provas');
+  }catch(e){ alert('Erro ao salvar prova: '+e.message); }
+}
+
+/* ============ PROVAS (listagem) ============ */
+function renderProvas(){
+  document.getElementById('topbarActions').innerHTML = `<button class="btn btn-accent" onclick="navTo('criar')"><svg><use href="#i-plus"/></svg>Nova prova</button>`;
+  const el = document.getElementById('view-provas');
+  if(STATE.provas.length===0){
+    el.innerHTML = `<div class="card" style="text-align:center;padding:60px 20px;">
+      <h3 style="margin-bottom:8px;">Nenhuma prova criada</h3>
+      <p class="muted" style="margin-bottom:20px;">Use a IA para gerar sua primeira prova.</p>
+      <button class="btn btn-accent" onclick="navTo('criar')" style="margin:0 auto;"><svg><use href="#i-plus"/></svg>Criar prova</button>
+    </div>`;
+    feather.replace();
+    return;
+  }
+  el.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      ${STATE.provas.map(p => {
+        const turma = STATE.turmas.find(t=>t.id===p.turmaId);
+        return `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <h3 style="font-size:15px;">${esc(p.disciplina)||'Prova'} <span class="badge">${esc(p.nivel)}</span> <span class="badge badge-gold">${esc(p.dificuldade)}</span></h3>
+            <p class="muted" style="font-size:13px;margin-top:3px;">${p.questoes.length} questões ${turma?'· '+esc(turma.nome):''} ${p.data?'· '+new Date(p.data+'T00:00').toLocaleDateString('pt-BR'):''}</p>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-ghost btn-sm" onclick="viewProvaDetail('${p.id}')"><svg style="width:15px;height:15px;"><use href="#i-eye"/></svg></button>
+            <button class="btn btn-ghost btn-sm" onclick="deleteProva('${p.id}')"><svg style="width:15px;height:15px;color:var(--red);"><use href="#i-trash"/></svg></button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  feather.replace();
+}
+
+function viewProvaDetail(provaId){
+  const p = STATE.provas.find(x=>x.id===provaId);
+  if(!p) return;
+  openModal(`
+    <div class="modal-head"><h3>${esc(p.disciplina)} — gabarito</h3><div class="modal-close" onclick="closeModal()">✕</div></div>
+    <div class="modal-body">
+      ${p.questoes.map(q=>`<p style="font-size:13px;margin-bottom:6px;"><strong>${q.numero}.</strong> ${esc(q.resposta)}</p>`).join('')}
+    </div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Fechar</button></div>
+  `, 'lg');
+}
+
+async function deleteProva(provaId){
+  if(!confirm('Excluir esta prova?')) return;
+  try{
+    await db.collection('users').doc(currentUser.uid).collection('provas').doc(provaId).delete();
+  }catch(e){ alert('Erro: '+e.message); }
+}
+
+/* ============ DASHBOARD ============ */
+let dashChart = null;
+function renderDashboard(){
+  document.getElementById('topbarActions').innerHTML = '';
+  const el = document.getElementById('view-dashboard');
+
+  const totalTurmas = STATE.turmas.length;
+  const totalAlunos = STATE.turmas.reduce((s,t)=>s+(t.alunos||[]).length,0);
+  const totalProvas = STATE.provas.length;
+  const todasNotas = STATE.turmas.flatMap(t=>(t.alunos||[]).map(a=>a.media)).filter(n=>typeof n==='number');
+  const mediaGeral = todasNotas.length ? (todasNotas.reduce((a,b)=>a+b,0)/todasNotas.length).toFixed(1) : '—';
+
+  el.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:24px;">
+      ${dashCard('Turmas', totalTurmas, 'i-users')}
+      ${dashCard('Alunos', totalAlunos, 'i-users')}
+      ${dashCard('Provas criadas', totalProvas, 'i-file')}
+      ${dashCard('Média geral', mediaGeral, 'i-target')}
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:18px;" id="dashGrid">
+      <div class="card">
+        <h3 style="margin-bottom:14px;">Histórico de provas</h3>
+        ${STATE.provas.length ? '<canvas id="dashChart" height="180"></canvas>' : '<p class="muted">Crie provas para ver o histórico aqui.</p>'}
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:14px;">Provas recentes</h3>
+        ${STATE.provas.length===0 ? '<p class="muted">Nenhuma prova ainda.</p>' : `
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          ${STATE.provas.slice(0,5).map(p=>`
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--line);">
+              <div>
+                <p style="font-size:13px;font-weight:600;">${esc(p.disciplina)||'Prova'}</p>
+                <p class="muted" style="font-size:12px;">${p.questoes.length} questões</p>
+              </div>
+              <span class="badge">${esc(p.nivel)}</span>
+            </div>`).join('')}
+        </div>`}
+      </div>
+    </div>
+
+    <div style="margin-top:24px;" class="card" id="quickStartCard" style="${totalTurmas>0?'display:none;':''}">
+      <h3 style="margin-bottom:8px;">Comece por aqui</h3>
+      <p class="muted" style="margin-bottom:16px;">Crie sua primeira turma para organizar alunos e provas.</p>
+      <button class="btn btn-accent" onclick="navTo('turmas')"><svg><use href="#i-plus"/></svg>Criar turma</button>
+    </div>
+  `;
+  feather.replace();
+
+  if(STATE.provas.length){
+    const ctx = document.getElementById('dashChart');
+    if(dashChart) dashChart.destroy();
+    const sorted = [...STATE.provas].reverse();
+    dashChart = new Chart(ctx, {
+      type:'bar',
+      data:{
+        labels: sorted.map((p,i)=>p.disciplina||('Prova '+(i+1))),
+        datasets:[{ label:'Questões', data: sorted.map(p=>p.questoes.length), backgroundColor: getCss('--accent'), borderRadius:3, maxBarThickness:34 }]
+      },
+      options:{ responsive:true, plugins:{ legend:{display:false} },
+        scales:{ x:{ grid:{display:false}, ticks:{ color:getCss('--text-mute'), font:{size:11} } }, y:{ grid:{ color:getCss('--line') }, ticks:{ color:getCss('--text-mute') }, beginAtZero:true } } }
+    });
+  }
+}
+function dashCard(label, value, icon){
+  return `<div class="card" style="display:flex;flex-direction:column;gap:8px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="muted" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;">${label}</span>
+      <svg style="width:15px;height:15px;color:var(--text-mute);"><use href="#${icon}"/></svg>
+    </div>
+    <div style="font-family:var(--display);font-size:28px;font-weight:600;">${value}</div>
+  </div>`;
+}
+function getCss(varName){ return getComputedStyle(document.documentElement).getPropertyValue(varName).trim(); }
+
+/* ============ RELATORIOS ============ */
+function renderRelatorios(){
+  document.getElementById('topbarActions').innerHTML = '';
+  const el = document.getElementById('view-relatorios');
+
+  if(STATE.turmas.length===0){
+    el.innerHTML = `<div class="card" style="text-align:center;padding:60px 20px;">
+      <h3 style="margin-bottom:8px;">Sem dados para relatório</h3>
+      <p class="muted">Crie turmas e registre notas para ver estatísticas aqui.</p>
+    </div>`;
+    return;
+  }
+
+  const turmaOptions = STATE.turmas.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join('');
+  el.innerHTML = `
+    <div class="field" style="max-width:300px;margin-bottom:20px;">
+      <label>Turma</label>
+      <select id="relTurmaSelect" onchange="renderRelatorioTurma(this.value)">${turmaOptions}</select>
+    </div>
+    <div id="relBody"></div>
+  `;
+  feather.replace();
+  if(STATE.turmas[0]) renderRelatorioTurma(STATE.turmas[0].id);
+}
+
+let relChart = null;
+function renderRelatorioTurma(turmaId){
+  const t = STATE.turmas.find(x=>x.id===turmaId);
+  const body = document.getElementById('relBody');
+  if(!t) return;
+  const alunos = (t.alunos||[]).slice();
+  const comNota = alunos.filter(a=>typeof a.media==='number');
+  const media = comNota.length ? (comNota.reduce((s,a)=>s+a.media,0)/comNota.length).toFixed(1) : '—';
+  const ranking = comNota.slice().sort((a,b)=>b.media-a.media);
+
+  body.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:20px;">
+      ${dashCard('Alunos', alunos.length, 'i-users')}
+      ${dashCard('Média da turma', media, 'i-target')}
+      ${dashCard('Notas lançadas', comNota.length, 'i-award')}
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px;">
+      <div class="card">
+        <h3 style="margin-bottom:14px;">Desempenho por aluno</h3>
+        ${comNota.length ? '<canvas id="relChart" height="200"></canvas>' : '<p class="muted">Nenhuma nota lançada ainda.</p>'}
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:14px;">Ranking</h3>
+        ${ranking.length===0 ? '<p class="muted">Sem notas para ranquear.</p>' : `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${ranking.slice(0,8).map((a,i)=>`
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="mono muted" style="width:20px;">${i+1}º</span>
+              <span style="flex:1;font-size:13px;">${esc(a.nome)}</span>
+              <span class="badge ${a.media>=7?'badge-green':a.media>=5?'badge-gold':'badge-red'}">${a.media.toFixed(1)}</span>
+            </div>`).join('')}
+        </div>`}
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3>Recomendações pedagógicas</h3>
+        <button class="btn btn-sm" onclick="gerarRecomendacao('${turmaId}')" id="recBtn"><svg style="width:14px;height:14px;"><use href="#i-sparkles"/></svg>Gerar com IA</button>
+      </div>
+      <div id="recBody"><p class="muted">Clique em "Gerar com IA" para receber recomendações com base no desempenho da turma.</p></div>
+    </div>
+  `;
+  feather.replace();
+
+  if(comNota.length){
+    const ctx = document.getElementById('relChart');
+    if(relChart) relChart.destroy();
+    relChart = new Chart(ctx, {
+      type:'bar',
+      data:{ labels: comNota.map(a=>a.nome.split(' ')[0]), datasets:[{ data: comNota.map(a=>a.media), backgroundColor: comNota.map(a=>a.media>=7?getCss('--green'):a.media>=5?getCss('--gold'):getCss('--red')), borderRadius:3, maxBarThickness:28 }] },
+      options:{ responsive:true, plugins:{legend:{display:false}}, scales:{ x:{grid:{display:false},ticks:{color:getCss('--text-mute'),font:{size:10}}}, y:{ min:0,max:10, grid:{color:getCss('--line')}, ticks:{color:getCss('--text-mute')} } } }
+    });
+  }
+}
+
+async function gerarRecomendacao(turmaId){
+  const t = STATE.turmas.find(x=>x.id===turmaId);
+  const btn = document.getElementById('recBtn');
+  const body = document.getElementById('recBody');
+  btn.disabled = true; btn.innerHTML = '<svg style="width:14px;height:14px;"><use href="#i-sparkles"/></svg>Gerando...';
+  body.innerHTML = `<div class="skel" style="height:14px;width:95%;margin-bottom:6px;"></div><div class="skel" style="height:14px;width:80%;margin-bottom:6px;"></div><div class="skel" style="height:14px;width:88%;"></div>`;
+
+  const alunos = (t.alunos||[]).filter(a=>typeof a.media==='number');
+  const provasDaTurma = STATE.provas.filter(p=>p.turmaId===turmaId);
+  const assuntos = [...new Set(provasDaTurma.map(p=>p.assuntos).filter(Boolean))].join('; ');
+
+  const prompt = `Você é um coordenador pedagógico. Com base nestes dados de uma turma, escreva recomendações pedagógicas objetivas e práticas em português, em até 5 bullet points curtos (use "- " no início de cada linha, sem markdown adicional):
+
+Turma: ${t.nome} (${t.nivel||'—'})
+Média da turma: ${alunos.length ? (alunos.reduce((s,a)=>s+a.media,0)/alunos.length).toFixed(1) : 'sem dados'}
+Número de alunos com nota: ${alunos.length}
+Assuntos cobertos nas provas: ${assuntos || 'não especificado'}
+Notas individuais: ${alunos.map(a=>`${a.nome}: ${a.media}`).join(', ') || 'nenhuma'}
+
+Foque em ações concretas que o professor pode tomar nas próximas aulas.`;
+
+  try{
+    const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+GROQ_API_KEY },
+      body: JSON.stringify({ model: GROQ_MODEL, messages:[{role:'user', content:prompt}], temperature:0.6, max_tokens:600 })
+    });
+    if(!resp.ok) throw new Error('status '+resp.status);
+    const data = await resp.json();
+    const text = data.choices[0].message.content.trim();
+    const items = text.split('\n').map(l=>l.replace(/^-\s*/,'').trim()).filter(Boolean);
+    body.innerHTML = `<ul style="display:flex;flex-direction:column;gap:8px;padding-left:18px;">${items.map(i=>`<li style="font-size:14px;">${esc(i)}</li>`).join('')}</ul>`;
+  }catch(e){
+    body.innerHTML = `<div class="auth-error" style="display:block;">Erro ao gerar recomendações: ${esc(e.message)}</div>`;
+  }finally{
+    btn.disabled = false; btn.innerHTML = '<svg style="width:14px;height:14px;"><use href="#i-sparkles"/></svg>Gerar com IA';
+    feather.replace();
+  }
+}
+
+
+</script>
+
+</body>
+</html>
